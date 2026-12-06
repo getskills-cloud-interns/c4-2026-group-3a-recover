@@ -42,3 +42,36 @@ jobs:
           terraform plan -no-color -lock=false \
             -var-file=ci.tfvars \
             -var="image_tag=${{ github.sha }}"
+
+      - name: Inspect GitHub OIDC claims
+        shell: bash
+        run: |
+          set +x
+          python - <<'PY'
+          import os
+          import json
+          import base64
+          import urllib.request
+          from urllib.parse import urlencode
+
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          token = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+
+          separator = "&" if "?" in url else "?"
+          url += separator + urlencode({"audience": "sts.amazonaws.com"})
+
+          request = urllib.request.Request(
+              url,
+              headers={"Authorization": f"Bearer {token}"}
+          )
+
+          with urllib.request.urlopen(request) as response:
+              jwt = json.loads(response.read())["value"]
+
+          payload = jwt.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+
+          for key in ["iss", "aud", "sub", "repository_id", "repository_owner_id"]:
+              print(f"{key}: {claims.get(key)}")
+          PY

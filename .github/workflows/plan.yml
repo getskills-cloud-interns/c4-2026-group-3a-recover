@@ -1,0 +1,77 @@
+name: plan
+ 
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/**"
+ 
+permissions:
+  id-token: write        # required to request the OIDC token
+  contents: read
+  pull-requests: write   # so it can comment the plan on the PR
+ 
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+ 
+    steps:
+      - uses: actions/checkout@v5
+ 
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+ 
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.3
+ 
+      - run: terraform init
+      - run: terraform fmt -check
+      - run: terraform validate
+ 
+      # -lock=false because the plan role is read-only and cannot
+      # write a lock row. Safe here: a plan changes nothing.
+      - run: |
+          terraform plan -no-color -lock=false \
+            -var-file=ci.tfvars \
+            -var="image_tag=${{ github.sha }}"
+
+      - name: Inspect GitHub OIDC claims
+        shell: bash
+        run: |
+          set +x
+          python - <<'PY'
+          import os
+          import json
+          import base64
+          import urllib.request
+          from urllib.parse import urlencode
+
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          token = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+
+          separator = "&" if "?" in url else "?"
+          url += separator + urlencode({"audience": "sts.amazonaws.com"})
+
+          request = urllib.request.Request(
+              url,
+              headers={"Authorization": f"Bearer {token}"}
+          )
+
+          with urllib.request.urlopen(request) as response:
+              jwt = json.loads(response.read())["value"]
+
+          payload = jwt.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+
+          for key in ["iss", "aud", "sub", "repository_id", "repository_owner_id"]:
+              print(f"{key}: {claims.get(key)}")
+          PY

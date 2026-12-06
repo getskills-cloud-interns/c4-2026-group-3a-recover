@@ -1,5 +1,14 @@
+
 terraform {
   required_version = "~> 1.16"
+
+  backend "s3" {
+    bucket       = "group3a-tfstate-221032951827"
+    key          = "infra/terraform.tfstate"
+    region       = "eu-west-1"
+    encrypt      = true
+    use_lockfile = true
+  }
 
   required_providers {
     aws = {
@@ -12,8 +21,6 @@ terraform {
 provider "aws" {
   region = var.region
 
-  # Every resource gets these tags without you writing them each time.
-  # The Group tag is what makes per-group cost reporting possible.
   default_tags {
     tags = {
       Group     = var.group_name

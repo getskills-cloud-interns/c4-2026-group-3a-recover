@@ -5,5 +5,17 @@
 *.tfstate.*
 crash.log
 crash.*.log
-*.tfvars
+terraform.tfvars
 *.tfvars.json
+
+# Terraform state and recovery files
+*.tfstate
+*.tfstate.*
+terraform.tfstate
+terraform.tfstate.backup
+recovered-state.json
+terraform-state-backup.json
+terraform-state-recovery-copy.json
+
+# Terraform working directory
+**/.terraform/

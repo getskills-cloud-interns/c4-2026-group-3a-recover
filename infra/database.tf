@@ -7,7 +7,7 @@ resource "aws_db_subnet_group" "db" {
 resource "aws_db_instance" "tasks" {
   identifier     = "${var.group_name}-tasks"
   engine         = "postgres"
-  engine_version = "16"
+  engine_version = "16.13"
 
   # the smallest and cheapest that exists. Do not change this.
   instance_class    = "db.t4g.micro"

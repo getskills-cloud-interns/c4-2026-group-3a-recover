@@ -25,6 +25,17 @@ resource "aws_db_instance" "tasks" {
   multi_az            = false
 
   # week 3 only. The Recover it groups will change both of these.
-  backup_retention_period = 0
-  skip_final_snapshot     = true
+  backup_retention_period  = 3             # days. 0 disables PITR entirely.
+  backup_window            = "02:00-03:00" # UTC, outside your working hours
+  copy_tags_to_snapshot    = true
+  delete_automated_backups = false
+
+
+  deletion_protection       = true
+  skip_final_snapshot       = false
+  final_snapshot_identifier = "${var.group_name}-final-${formatdate("YYYYMMDDhhmm", timestamp())}"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
